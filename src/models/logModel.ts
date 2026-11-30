@@ -1,7 +1,8 @@
 import sql from '../config/database';
+import { HttpError } from '../errors';
 
 export interface ReadLog {
-  log_id: string; // UUID or String based on your database design
+  log_id: string;
   user_id: string;
   book_id: string;
   started_reading_at: Date;
@@ -10,15 +11,14 @@ export interface ReadLog {
   updated_at: Date;
 }
 
-// Create a new reading log
-export const createReadLog = async (logData: Omit<ReadLog, 'log_id'>) => {
-  const { user_id, book_id, started_reading_at } = logData;
-
-  const result = await sql`INSERT INTO read_logs (user_id, book_id, started_reading_at)
-                           VALUES (${user_id}, ${book_id}, ${started_reading_at})
-                           RETURNING *`;
-
-  return result[0]; // Returns the created log including log_id, created_at, updated_at
+export const createReadLog = async (l: { user_id: string; book_id: string; started_reading_at: Date }): Promise<ReadLog> => {
+  try {
+    const result = await sql`INSERT INTO read_logs (user_id, book_id, started_reading_at)
+                             VALUES (${l.user_id}, ${l.book_id}, ${l.started_reading_at})
+                             RETURNING *`;
+    return result[0] as ReadLog;
+  } catch (e: any) {
+    if (e?.code === '23503' || /foreign key/i.test(e?.message || '')) throw new HttpError(404, 'Book not found'); // foreign_key_violation
+    throw e;
+  }
 };
-
-// Add other log-related database functions...

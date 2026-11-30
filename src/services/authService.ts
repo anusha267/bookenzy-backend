@@ -1,59 +1,20 @@
 import bcrypt from "bcrypt";
-import { createUser } from "../models/userModel";
-import { getUserByUsernameOrEmail } from "../models/userModel"; // Import a function to get a user by email
-import jwt from "jsonwebtoken";
-import { User } from "../models/userModel"; // Ensure you have the User interface imported
+import { createUser, getUserByUsernameOrEmail, User } from "../models/userModel";
+import { HttpError } from "../errors";
+import { signToken } from "../utils/jwt";
 
-// Read lazily so dotenv has loaded; never fall back to a default secret.
-const jwtSecret = (): string => {
-  const secret = process.env.BOOKENZY_JWT_SECRET;
-  if (!secret) throw new Error("BOOKENZY_JWT_SECRET must be set");
-  return secret;
-};
+const BCRYPT_ROUNDS = 10;
+// Compared against when the user does not exist, so unknown users cost the same time as wrong passwords.
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", BCRYPT_ROUNDS);
 
-export const registerUser = async (
-  email: string,
-  password: string,
-  username: string
-): Promise<User> => {
-  const password_hash = await bcrypt.hash(password, 10);
-
-  // Create a new user in the database
-  const newUser = await createUser({
-    username,
-    email,
-    password_hash,
-    profile_picture: "", // Default value for profile picture
-  });
-
-  return newUser;
+export const registerUser = async (email: string, password: string, username: string): Promise<User> => {
+  const password_hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  return createUser({ username, email, password_hash, profile_picture: "" });
 };
 
 export const loginUser = async (usernameOrEmail: string, password: string) => {
-  const user = await getUserByUsernameOrEmail(usernameOrEmail); // Retrieve the user by email
-
-  if (!user) {
-    throw new Error("Invalid username or password");
-  }
-
-  const isMatch = await bcrypt.compare(password, user.password_hash);
-  if (!isMatch) {
-    throw new Error("Invalid username or password");
-  }
-  delete user.password_hash;
-  // Generate JWT token
-  const token = jwt.sign(
-    {
-      user_details: {
-        ...user,
-      },
-    },
-    jwtSecret(),
-    {
-      expiresIn: "1h",
-      algorithm: "HS256",
-    }
-  );
-
-  return { token, userId: user.user_id };
+  const user = await getUserByUsernameOrEmail(usernameOrEmail);
+  const ok = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
+  if (!user || !ok) throw new HttpError(401, "Invalid username or password");
+  return { token: signToken({ user_id: user.user_id, username: user.username }), userId: user.user_id };
 };

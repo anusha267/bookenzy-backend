@@ -48,10 +48,12 @@ describe("auth", () => {
     const none = await request(app).post("/v1/auth/login").send({ username: "ghost", password: "nope" }).expect(401);
     expect(wrong.body).toEqual(none.body);
   });
-  it("rejects duplicate email and duplicate username with 400", async () => {
+  it("rejects duplicate email and duplicate username with 409 and a clear message", async () => {
     await request(app).post("/v1/auth/register").send(creds("dave")).expect(201);
-    await request(app).post("/v1/auth/register").send({ ...creds("dave"), username: "dave2" }).expect(400);
-    await request(app).post("/v1/auth/register").send({ ...creds("dave"), email: "other@example.com" }).expect(400);
+    const dupEmail = await request(app).post("/v1/auth/register").send({ ...creds("dave"), username: "dave2" }).expect(409);
+    expect(dupEmail.body.error).toBe("Email already in use");
+    const dupName = await request(app).post("/v1/auth/register").send({ ...creds("dave"), email: "other@example.com" }).expect(409);
+    expect(dupName.body.error).toBe("Username already in use");
   });
   it("issues a token that expires in about an hour", async () => {
     const { token } = await signUp("erin");
@@ -130,7 +132,7 @@ describe("shelf", () => {
     expect(still.body.items[0]).toMatchObject({ title: "Mine", rating: 0 });
   });
   it("treats SQL metacharacters in text as data", async () => {
-    const { token } = await signUp("jo");
+    const { token } = await signUp("joanna");
     const title = "x'); DROP TABLE shelf_items; --";
     await request(app).post("/v1/shelf").set(auth(token)).send({ title, author: "y" }).expect(201);
     const list = await request(app).get("/v1/shelf").set(auth(token)).expect(200);

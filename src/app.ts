@@ -8,6 +8,7 @@ import rateLimit from "express-rate-limit";
 import { cors } from "./middleware/cors";
 import { authenticateJWT } from "./middleware/authMiddleware";
 import sql from "./config/database";
+import { errorHandler, wrap } from "./middleware/errorHandler";
 
 dotenv.config();
 
@@ -26,24 +27,19 @@ app.get("/v1/health", (req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
-// Test route to check database connection
-app.get("/v1/version", async (req, res) => {
-  try {
-    const result = await sql(`SELECT version()`);
-    const { version } = result[0];
-    res.status(200).json({ version });
-  } catch (error) {
-    console.error("Database query error:", error);
-    res
-      .status(500)
-      .json({ error: "Failed to fetch version from the database" });
-  }
-});
+// Database connectivity check. Reports only ok/failed, not the server version.
+app.get("/v1/version", wrap(async (req, res) => {
+  await sql(`SELECT 1`);
+  res.status(200).json({ database: "ok" });
+}));
 
 // Define your routes
 app.use("/v1/auth", authLimiter, authRoutes);
 app.use("/v1/shelf", shelfRoutes);
 app.use("/v1/books", authenticateJWT, bookRoutes);
 app.use("/v1/logs", authenticateJWT, logRoutes);
+
+// Must come after the routes.
+app.use(errorHandler);
 
 export default app;

@@ -25,3 +25,8 @@ Scope: dependency audit, code review of auth/CORS/rate limiting, test baseline. 
 ## Not in scope here
 - Secrets in old git history are a known hygiene item and are not addressed by this change.
 - Database migration and the free DB expiry (2026-12-20) are handled separately.
+
+## Update 2026-11-30 (backend architecture)
+Done: input validation on register/login/books/logs; typed errors with one error handler (no string matching on messages); minimal JWT payload; typed `req.user`; thin controllers with validation in `src/validation.ts`; `/v1/version` no longer exposes the Postgres version; case-insensitive email matching; login does the same bcrypt work for unknown users.
+Fixed: `POST /v1/logs` trusted a `userId` from the request body, so a signed-in user could create logs for someone else. It now always uses the token's user. `GET /v1/books` was a stub that never responded; it now lists books.
+Still open: dev-only nodemon advisories; no refresh-token flow (1 hour sessions); books are a shared catalogue any signed-in user can add to; tests run on pg-mem, not real Postgres.

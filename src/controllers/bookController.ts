@@ -1,30 +1,12 @@
 import { Request, Response } from 'express';
-import { createBook } from '../models/bookModel';
+import { createBook, listBooks } from '../models/bookModel';
+import { parseNewBook } from '../validation';
 
 export const addBook = async (req: Request, res: Response) => {
-  const { title, author, genre, coverImage, description, publishedDate } = req.body;
-
-  try {
-    const newBook = await createBook({
-    title,
-    author,
-    genre,
-    cover_image: coverImage || '', // Default to empty string if not provided
-    description: description || '', // Default to empty string if not provided
-    published_date: publishedDate,
-    average_rating: 0, // Default value for average rating
-    ratings_count: 0, // Default value for ratings count
-    created_at: new Date(), // Optional, can be set by the database
-    updated_at: new Date() // Optional, can be set by the database
-  });
-    res.status(201).json({ message: 'Book created successfully', bookId: newBook.book_id });
-  } catch (error) {
-    res.status(400).json({ error: 'Validation error' });
-  }
+  const book = await createBook(parseNewBook(req.body));
+  res.status(201).json({ message: 'Book created successfully', bookId: book.book_id });
 };
 
-export const getBooks = async (req: Request, res: Response) => {
-  // Logic to retrieve all books
+export const getBooks = async (_req: Request, res: Response) => {
+  res.json({ items: await listBooks() });
 };
-
-// Add other book-related endpoints...
