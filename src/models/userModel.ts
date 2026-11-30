@@ -1,4 +1,5 @@
 import sql from "../config/database";
+import { ConflictError } from "../errors";
 
 export interface User {
   user_id: string; // UUID or String based on your database design
@@ -18,16 +19,24 @@ export const createUser = async (
 
   // Check if the email already exists
   const existingUserResult: Record<string, any>[] =
-    await sql`SELECT COUNT(*) AS count FROM users WHERE email = ${email}`;
+    await sql`SELECT COUNT(*) AS count FROM users WHERE lower(email) = lower(${email})`;
   if (existingUserResult[0].count > 0) {
-    throw new Error("duplicate email: Email already in use");
+    throw new ConflictError("Email already in use");
   }
 
   // Use the sql instance to run the insert query
-  const result: Record<string, any>[] =
-    await sql`INSERT INTO users (username, email, password_hash, profile_picture)
+  let result: Record<string, any>[];
+  try {
+    result = await sql`INSERT INTO users (username, email, password_hash, profile_picture)
                                                  VALUES (${username}, ${email}, ${password_hash}, ${profile_picture})
                                                  RETURNING *`;
+  } catch (e: any) {
+    // 23505 = unique_violation (also covers a race between the check above and the insert)
+    if (e?.code === "23505" || /duplicate key/i.test(e?.message || "")) {
+      throw new ConflictError(/email/i.test(`${e?.constraint || ""} ${e?.detail || ""}`) ? "Email already in use" : "Username already in use");
+    }
+    throw e;
+  }
 
   // Ensure the result is not empty and map it to the User type
   if (result.length > 0) {
@@ -50,18 +59,7 @@ export const getUserByUsernameOrEmail = async (
   usernameOrEmail: string
 ): Promise<User | null> => {
   // Fetch the user by username
-  try {
-    const result =
-      await sql`SELECT * FROM users WHERE username = ${usernameOrEmail} OR email = ${usernameOrEmail}`;
-    // Since `result` might be inferred as any, we can cast it to User[]
-    const users = result as User[];
-
-    // Return the first user found or null if no user is found
-    return users.length > 0 ? users[0] : null;
-  } catch (e) {
-    console.log(e);
-  }
-
-  return null;
+  const users = (await sql`SELECT * FROM users WHERE username = ${usernameOrEmail} OR lower(email) = lower(${usernameOrEmail})`) as User[];
+  return users.length > 0 ? users[0] : null;
 };
 // Add other user-related database functions...

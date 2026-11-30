@@ -1,6 +1,7 @@
 import sql from "../config/database";
+import type { ShelfStatus } from "../validation";
 
-export type ShelfStatus = "want" | "reading" | "finished";
+export type { ShelfStatus };
 
 export interface ShelfItem {
   id: string;

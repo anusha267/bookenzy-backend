@@ -11,14 +11,15 @@ Live API (free Render tier, sleeps when idle so the first request can take up to
 | Endpoint | Auth | Notes |
 | --- | --- | --- |
 | `GET /v1/health` | no | `{status: "ok"}`, no database call. |
-| `GET /v1/version` | no | PostgreSQL version, checks the database connection. |
-| `POST /v1/auth/register` | no | Body: `username`, `email`, `password`. Rejects duplicate email or username. bcrypt-hashed. |
-| `POST /v1/auth/login` | no | Body: `username` or `email`, plus `password`. Returns `{ token, userId }` (HS256 JWT, 1 hour). |
+| `GET /v1/version` | no | `{database: "ok"}`; checks the database connection (no server version is exposed). |
+| `POST /v1/auth/register` | no | Body: `username`, `email`, `password`. Username 3-30 chars (letters, digits, `.`, `-`, `_`), valid email, password 8-72 chars. Duplicate email or username returns 409. bcrypt-hashed. |
+| `POST /v1/auth/login` | no | Body: `username` or `email`, plus `password`. Returns `{ token, userId }` (HS256 JWT, 1 hour, carries only user id and username). |
 | `GET /v1/shelf` | Bearer JWT | The signed-in user's shelf: `{ items: [...] }`. |
 | `POST /v1/shelf` | Bearer JWT | Add an item: `title`, `author`, optional `status` (`want`/`reading`/`finished`), `rating` (0-5), `coverId`, `pages`, `year`. |
 | `PATCH /v1/shelf/:id` | Bearer JWT | Update `status`, `rating` and/or `currentPage`. `finishedAt` is set when an item becomes `finished`. Only your own items. |
 | `DELETE /v1/shelf/:id` | Bearer JWT | Remove an item. |
-| `POST /v1/books`, `POST /v1/logs` | Bearer JWT | Original catalogue and reading-log inserts (partial). `GET /v1/books` is still a stub. |
+| `GET /v1/books`, `POST /v1/books` | Bearer JWT | Shared catalogue: list (latest 100) and add. |
+| `POST /v1/logs` | Bearer JWT | Start a reading log for a catalogue book (`bookId`, optional `startedReadingAt`). The log always belongs to the signed-in user. |
 
 CORS allows `https://anusha267.github.io` and `http://localhost:3000` (override with `CORS_ORIGINS`).
 
